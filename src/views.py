@@ -1,50 +1,43 @@
-import datetime
+import json
 
-from typing import Any
+from src.utils import (get_card_with_spend, get_currency, get_data_time, get_slice_period, get_stock,
+                       get_top_transactions, get_user_time)
 
-from src.utils import function_by_return_hello, function_by_xlsx
 
+def main_info(data_time: str) -> str:
+    """
+    Функция, принимающая на вход строку с датой и временем в формате
+    YYYY-MM-DD HH:MM:SS и возвращающую JSON-ответ
+    :param data_time:
+    :return:
+    """
+    # Делаем срез всего экселя на определенный диапозон
+    period = get_data_time(data_time)
+    sort_df = get_slice_period("data/operations.xlsx", period)
 
-def data_by_json_views(info_by_user_data: str) -> dict[str: Any]:
-    """фукнция которая принимает дату и возвращает файл с данными об тразнакциях"""
-    if info_by_user_data == "w":
-        info_by_user_transaction = list(filter(lambda x: datetime.datetime.strptime(f"24.12.2021", "%d.%m.%Y") < datetime.datetime.strptime(x['Дата операции'], "%d.%m.%Y %H:%M:%S"), function_by_xlsx("../data/operations.xlsx")))
-    elif info_by_user_data == "d":
-        info_by_user_transaction = list(filter(lambda x: datetime.datetime.strptime(f"30.12.2021", "%d.%m.%Y") < datetime.datetime.strptime(x['Дата операции'], "%d.%m.%Y %H:%M:%S"), function_by_xlsx("../data/operations.xlsx")))
-    elif info_by_user_data == "y":
-        info_by_user_transaction = list(filter(lambda x: datetime.datetime.strptime(f"01.01.2021", "%d.%m.%Y") < datetime.datetime.strptime(x['Дата операции'], "%d.%m.%Y %H:%M:%S"), function_by_xlsx("../data/operations.xlsx")))
-    elif info_by_user_data == "all":
-        info_by_user_transaction = [i for i in info_by_user_data]
-    else:
-        info_by_user_transaction = list(filter(lambda x: datetime.datetime.strptime(f"01.12.2021", "%d.%m.%Y") < datetime.datetime.strptime(x['Дата операции'], "%d.%m.%Y %H:%M:%S"), function_by_xlsx("../data/operations.xlsx")))
+    # 1. Привествие
+    greeting = get_user_time()
 
-    income = 0
-    spending = 0
-    #for i in info_by_user_transaction:
-    #    if i['Сумма платежа'] > 0:
-    #        income += i['Сумма платежа']
-    #    else:
-     #       spending += i['Сумма платежа']
-    dict_income = {}
-    dict_spending ={}
-    for i in info_by_user_transaction:
-        if i['Сумма платежа'] > 0:
+    # 2. По каждой карте
+    cards = get_card_with_spend(sort_df)
 
-            if i['Категория'] in dict_income:
-                dict_income[i['Категория']] += i['Сумма операции']
-            else:
-                dict_income[i['Категория']] = i['Сумма операции']
-        else:
-            if i['Категория'] in dict_spending:
-                dict_spending[i['Категория']] += i['Сумма операции']
-            else:
-                dict_spending[i['Категория']] = i['Сумма операции']
-    a = dict(sorted(dict_spending.items(), key=lambda x: x[1]))
-    new_dict = {"остальное": 0}
-    for i in a:
-         if list(a).index(i) < 5:
-             new_dict[i] = a[i]
-         else:
-             new_dict["остальное"] += a[i]
-    return new_dict
-print(data_by_json_views("y"))
+    # 3. Топ 5 транзакций
+    top_transactions = get_top_transactions(sort_df, 5)
+
+    # 4. Курс валют
+    currency_rates = get_currency("data/user_settings.json")
+
+    # 5. Стоимость акций из S&P500
+    stock_prices = get_stock("data/user_settings.json")
+
+    data = {
+        "greeting": greeting,
+        "cards": cards,
+        "top_transactions": top_transactions,
+        "currency_rates": currency_rates,
+        "stock_prices": stock_prices,
+    }
+
+    json_data = json.dumps(data, ensure_ascii=False, indent=4)
+
+    return json_data
